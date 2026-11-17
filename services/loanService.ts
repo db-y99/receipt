@@ -148,6 +148,8 @@ export function mapLoanToStandardSlip(loan: LoanRecord): CustomerData {
     amount,
     deadline: normalizeDueDate(loan.due_date),
     receiptNumber: '',
+    payerAccount: '',
+    payerBank: '',
     principal,
     interest,
     managementFee,

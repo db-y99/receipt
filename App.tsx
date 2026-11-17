@@ -30,6 +30,7 @@ const App: React.FC = () => {
     if (type === 'SETTLEMENT') return 'Phiếu tất toán';
     if (type === 'CASH') return 'Phiếu thu tiền mặt';
     if (type === 'RO') return 'Phiếu thu RO';
+    if (type === 'CREDIT') return 'Giấy báo có';
     return 'Phiếu thu tiền';
   };
 
@@ -372,7 +373,8 @@ const App: React.FC = () => {
             <div className="bg-white border border-blue-100 p-4 rounded-lg text-sm text-blue-800 shadow-sm">
                 <p className="font-semibold mb-1">Hướng dẫn:</p>
                 <ul className="list-disc pl-4 space-y-1 opacity-90">
-                    <li>Chọn loại phiếu (Thường / Tiền mặt / RO / Tất toán).</li>
+                    <li>Chọn loại phiếu (Thường / Tiền mặt / RO / Tất toán / Giấy báo có).</li>
+                    <li>Giấy báo có: tải PDF Vietcombank rồi chọn giao dịch để điền sẵn.</li>
                     <li>Nhập đầy đủ thông tin khách hàng.</li>
                     <li>Mã QR tự động cập nhật số tiền và nội dung.</li>
                     <li>Nhấn "Xuất PDF" để tải về phiếu in khổ A4.</li>

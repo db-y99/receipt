@@ -20,6 +20,8 @@ export const DEFAULT_CUSTOMER_DATA: CustomerData = {
   amount: 0,
   deadline: new Date().toISOString().split('T')[0],
   receiptNumber: "",
+  payerAccount: "",
+  payerBank: "",
   
   // Default zeroes for breakdown
   principal: 0,

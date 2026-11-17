@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { CustomerData, SlipType, PeriodBreakdown } from '../types';
-import { FileText, Calculator, RefreshCw, Plus, Trash2, Banknote, ScrollText } from 'lucide-react';
+import { FileText, Calculator, RefreshCw, Plus, Trash2, Banknote, ScrollText, Receipt } from 'lucide-react';
 import { CustomerSearch } from './CustomerSearch';
+import { CreditPdfImport } from './CreditPdfImport';
+import { ParsedCreditSlip } from '../utils/parseCreditAdvice';
 
 interface InputFormProps {
   data: CustomerData;
@@ -125,17 +127,36 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
     onChange({ ...data, type: newType });
   };
 
+  const applyCreditSlip = (slip: ParsedCreditSlip) => {
+    isTransferContentManuallyEdited.current = true;
+    onChange({
+      ...data,
+      type: 'CREDIT',
+      fullName: slip.fullName,
+      customerId: slip.customerId,
+      contractId: slip.contractId,
+      transferContent: slip.details,
+      address: slip.address,
+      amount: slip.amount,
+      deadline: slip.dateIso,
+      receiptNumber: slip.docNo,
+      payerAccount: slip.account,
+      payerBank: slip.bank,
+    });
+  };
+
   // Auto-resize textarea
   const handleTextareaChange = (field: keyof CustomerData, value: string, e: React.ChangeEvent<HTMLTextAreaElement>) => {
     // Auto-remove accents for transferContent
     let processedValue = value;
     if (field === 'transferContent') {
-      processedValue = removeVietnameseAccents(value);
-      // Limit to 95 characters
-      if (processedValue.length > 95) {
-        processedValue = processedValue.substring(0, 95);
-      }
       isTransferContentManuallyEdited.current = true;
+      if (data.type !== 'CREDIT') {
+        processedValue = removeVietnameseAccents(value);
+        if (processedValue.length > 95) {
+          processedValue = processedValue.substring(0, 95);
+        }
+      }
     }
     
     onChange({ ...data, [field]: processedValue });
@@ -160,12 +181,13 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
   // Auto-calculate total amount when breakdown fields change (backup calculation)
   // Note: Main calculation is now in handleChange for immediate updates
   useEffect(() => {
+    if (data.type === 'CREDIT') return;
     const total = (data.principal || 0) + (data.interest || 0) + (data.managementFee || 0) + (data.settlementFee || 0) + (data.overdueFee || 0);
     // Only update if the total is actually different to avoid loops/re-renders
     if (total !== data.amount) {
       onChange({ ...data, amount: total });
     }
-  }, [data.principal, data.interest, data.managementFee, data.settlementFee, data.overdueFee]);
+  }, [data.type, data.principal, data.interest, data.managementFee, data.settlementFee, data.overdueFee]);
 
   // Auto-generate transfer content when relevant fields change
   useEffect(() => {
@@ -188,7 +210,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
       <div className="mb-6 grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-lg">
         <button
           onClick={() => handleTypeChange('STANDARD')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
+          className={`flex w-full items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
             data.type === 'STANDARD' 
               ? 'bg-white text-blue-600 shadow-sm' 
               : 'text-gray-500 hover:text-gray-700'
@@ -199,7 +221,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
         </button>
         <button
           onClick={() => handleTypeChange('CASH')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
+          className={`flex w-full items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
             data.type === 'CASH' 
               ? 'bg-white text-blue-600 shadow-sm' 
               : 'text-gray-500 hover:text-gray-700'
@@ -210,7 +232,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
         </button>
         <button
           onClick={() => handleTypeChange('RO')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
+          className={`flex w-full items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
             data.type === 'RO' 
               ? 'bg-white text-blue-600 shadow-sm' 
               : 'text-gray-500 hover:text-gray-700'
@@ -221,7 +243,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
         </button>
         <button
           onClick={() => handleTypeChange('SETTLEMENT')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
+          className={`flex w-full items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
             data.type === 'SETTLEMENT' 
               ? 'bg-white text-blue-600 shadow-sm' 
               : 'text-gray-500 hover:text-gray-700'
@@ -230,7 +252,20 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
           <Calculator className="w-4 h-4 shrink-0" />
           Phiếu Tất Toán
         </button>
+        <button
+          onClick={() => handleTypeChange('CREDIT')}
+          className={`flex w-full items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all ${
+            data.type === 'CREDIT' 
+              ? 'bg-white text-blue-600 shadow-sm' 
+              : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <Receipt className="w-4 h-4 shrink-0" />
+          Giấy Báo Có
+        </button>
       </div>
+
+      {data.type === 'CREDIT' && <CreditPdfImport onApply={applyCreditSlip} />}
 
       <div>
         <h2 className="text-lg font-semibold text-gray-800 mb-4">Thông tin khách hàng</h2>
@@ -243,27 +278,70 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
 
            {!isRo && <div className="space-y-1">
             <label className="text-xs font-medium text-gray-700">
-                Tổng tiền (Tự động tính)
+                {data.type === 'CREDIT' ? 'Số tiền đã nhận' : 'Tổng tiền (Tự động tính)'}
             </label>
             <input
               type="text"
               className="w-full p-2 bg-white text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400 bg-gray-50 font-bold text-blue-700"
               value={formatNumber(data.amount)}
-              readOnly={true}
+              readOnly={data.type !== 'CREDIT'}
+              onChange={(e) => {
+                if (data.type !== 'CREDIT') return;
+                handleChange('amount', parseNumberInput(e.target.value));
+              }}
+              onPaste={(e) => {
+                if (data.type !== 'CREDIT') return;
+                handleNumberPaste(e, 'amount');
+              }}
             />
           </div>}
 
-          {(isCash || isRo) && (
+          {(isCash || isRo || data.type === 'CREDIT') && (
           <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-700">Số phiếu</label>
+            <label className="text-xs font-medium text-gray-700">{data.type === 'CREDIT' ? 'Số chứng từ' : 'Số phiếu'}</label>
             <input
               type="text"
               className="w-full p-2 bg-white text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400 min-w-0"
               value={data.receiptNumber}
               onChange={(e) => handleChange('receiptNumber', e.target.value)}
-              placeholder="VD: PT001"
+              placeholder={data.type === 'CREDIT' ? 'VD: BC001' : 'VD: PT001'}
             />
           </div>
+          )}
+
+          {data.type === 'CREDIT' && (
+          <>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-gray-700">CCCD / MST khách hàng</label>
+            <input
+              type="text"
+              className="w-full p-2 bg-white text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400 min-w-0"
+              value={data.customerId}
+              onChange={(e) => handleChange('customerId', e.target.value)}
+              placeholder="CCCD hoặc mã số thuế"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-gray-700">Số tài khoản khách</label>
+            <input
+              type="text"
+              className="w-full p-2 bg-white text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400 min-w-0"
+              value={data.payerAccount}
+              onChange={(e) => handleChange('payerAccount', e.target.value)}
+              placeholder="Nếu có"
+            />
+          </div>
+          <div className="space-y-1 md:col-span-2">
+            <label className="text-xs font-medium text-gray-700">Ngân hàng khách</label>
+            <input
+              type="text"
+              className="w-full p-2 bg-white text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400 min-w-0"
+              value={data.payerBank}
+              onChange={(e) => handleChange('payerBank', e.target.value)}
+              placeholder="Ngân hàng chuyển tiền"
+            />
+          </div>
+          </>
           )}
 
           <div className="space-y-1 md:col-span-2">
@@ -278,8 +356,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
             />
           </div>
 
-          {/* Breakdown Fields - For both STANDARD and SETTLEMENT */}
-          {!isRo && <div className="md:col-span-2 grid grid-cols-2 gap-4 bg-blue-50 p-4 rounded-lg border border-blue-100">
+          {!isRo && data.type !== 'CREDIT' && <div className="md:col-span-2 grid grid-cols-2 gap-4 bg-blue-50 p-4 rounded-lg border border-blue-100">
                 <div className="col-span-2 text-xs font-bold text-blue-800 uppercase tracking-wide">
                     {data.type === 'SETTLEMENT' ? 'Chi tiết tất toán' : isCash ? 'Chi tiết thu tiền mặt' : 'Chi tiết thanh toán'}
                 </div>
@@ -363,8 +440,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
                 </div>
             </div>}
 
-          {/* Period Breakdown Section */}
-          {!isRo && <div className="md:col-span-2 bg-green-50 p-4 rounded-lg border border-green-100">
+          {!isRo && data.type !== 'CREDIT' && <div className="md:col-span-2 bg-green-50 p-4 rounded-lg border border-green-100">
             <div className="flex items-center justify-between mb-3">
               <div className="text-xs font-bold text-green-800 uppercase tracking-wide">
                 Chi tiết các kỳ thanh toán
@@ -480,7 +556,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
           </div>}
 
           {!isRo && <div className="space-y-1 md:col-span-2">
-            <label className="text-xs font-medium text-gray-700">Thời hạn thanh toán</label>
+            <label className="text-xs font-medium text-gray-700">{data.type === 'CREDIT' ? 'Ngày nhận tiền' : 'Thời hạn thanh toán'}</label>
             <input
               type="date"
               className="w-full p-2 bg-white text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400"
@@ -492,7 +568,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
           {!isCash && !isRo && (
           <div className="space-y-1 md:col-span-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-gray-700">Nội dung chuyển khoản</label>
+              <label className="text-xs font-medium text-gray-700">{data.type === 'CREDIT' ? 'Nội dung thanh toán' : 'Nội dung chuyển khoản'}</label>
               <button
                 type="button"
                 onClick={() => {
@@ -513,25 +589,29 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
                 <RefreshCw className="w-3 h-3" />
                 Tự động tạo
               </button>
+              {data.type !== 'CREDIT' && (
               <p className={`text-xs font-medium ${(data.transferContent?.length || 0) >= 95 ? 'text-red-600' : 'text-gray-600'}`}>
                 {data.transferContent ? data.transferContent.length : 0} / 95 ký tự
               </p>
+              )}
             </div>
             <textarea
               ref={transferContentTextareaRef}
               rows={3}
-              maxLength={95}
+              maxLength={data.type === 'CREDIT' ? undefined : 95}
               className="w-full p-2 bg-white text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400 resize-y min-h-[42px] overflow-y-auto"
               value={data.transferContent}
               onChange={(e) => handleTextareaChange('transferContent', e.target.value, e)}
-              placeholder="Họ tên KH Mã HĐ Goc [số tiền] Lai [số tiền] Phi QL [số tiền] Phi Phat [số tiền] Phi Tat Toan [số tiền] (Tự động tạo khi nhập thông tin)"
+              placeholder={data.type === 'CREDIT' ? 'Ghi chú nội dung thanh toán từ khách hàng' : 'Họ tên KH Mã HĐ Goc [số tiền] Lai [số tiền] Phi QL [số tiền] Phi Phat [số tiền] Phi Tat Toan [số tiền] (Tự động tạo khi nhập thông tin)'}
               style={{ minHeight: '42px' }}
             />
+            {data.type !== 'CREDIT' && (
             <div className="flex items-center justify-between">
               <p className="text-xs text-gray-500 italic">
                 Định dạng: Họ tên KH Mã HĐ Goc [số tiền] Lai [số tiền] Phi QL [số tiền] Phi Phat [số tiền] Phi Tat Toan [số tiền]
               </p>
             </div>
+            )}
           </div>
           )}
         </div>

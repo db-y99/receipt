@@ -32,6 +32,150 @@ interface CashSlipPanelProps {
 }
 
 const BLANK_CASH_DATE = 'Ngày .......... tháng .......... năm ..........';
+const CREDIT_BLUE = '#4F81BC';
+const CREDIT_TAX_CODE = '1801778932';
+const CREDIT_BENEFICIARY_ADDRESS = '99B NGUYEN TRAI, NINH KIEU, CAN THO';
+const CREDIT_BENEFICIARY_BANK = 'NH TMCP Ngoai thuong Viet Nam - CN VCB CAN THO-TRU SO CN';
+
+const formatSlashDate = (dateString: string) => {
+  if (!dateString) return '...../...../........';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateString);
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return dateString;
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}/${month}/${date.getFullYear()}`;
+};
+
+const CreditCell: React.FC<{ label: string; value?: string }> = ({ label, value }) => (
+  <td className="border border-black px-2 py-[7px] align-top font-bold leading-snug">
+    {label}
+    {value ? ` ${value}` : ''}
+  </td>
+);
+
+const CreditAdvicePanel: React.FC<{ customer: CustomerData; company: CompanyInfo }> = ({
+  customer,
+  company,
+}) => {
+  const amountText = customer.amount > 0 ? formatNumber(customer.amount) : '';
+  const words = customer.amount > 0 ? amountToVietnameseWords(customer.amount) : '';
+  const valueDate = formatSlashDate(customer.deadline);
+  const docNo = customer.receiptNumber?.trim() || '.........................';
+
+  return (
+    <div
+      className="bg-white text-black mx-auto print:shadow-none relative"
+      style={{
+        width: '210mm',
+        minHeight: '297mm',
+        padding: '16mm 15mm 14mm',
+        fontFamily: 'Arial, Helvetica, sans-serif',
+      }}
+    >
+      <div className="flex items-start justify-between gap-6">
+        <div className="min-w-0">
+          <img src={logoImage} alt="Y99" className="mb-2 h-12 w-auto object-contain" />
+          <p className="font-bold leading-tight" style={{ color: CREDIT_BLUE, fontSize: '14px' }}>
+            CÔNG TY CỔ PHẦN CẦM ĐỒ Y99
+          </p>
+          <p className="mt-0.5 text-[13px] italic leading-snug">
+            Địa chỉ: 99B Nguyễn Trãi, Phường Ninh Kiều, Thành
+            <br />
+            Phố Cần Thơ
+          </p>
+          <p className="text-[13px] italic leading-snug">Mã số thuế / Tax code : {CREDIT_TAX_CODE}</p>
+        </div>
+        <div className="shrink-0 text-right" style={{ color: CREDIT_BLUE }}>
+          <p className="text-[15px] font-bold leading-tight">CHỨNG TỪ GIAO DỊCH</p>
+          <p className="text-[15px] font-bold leading-tight">GIẤY BÁO CÓ - CREDIT ADVICE</p>
+          <p className="mt-0.5 text-[13px] italic leading-snug">Ngày / Date : {valueDate}</p>
+          <p className="text-[13px] italic leading-snug">Số chứng từ / Doc No : {docNo}</p>
+        </div>
+      </div>
+
+      <table className="mt-5 w-full text-[13px] text-black" style={{ borderCollapse: 'collapse' }}>
+        <thead>
+          <tr className="bg-[#F1F2F1]">
+            <th className="w-1/2 border border-black px-2 py-1.5 text-center font-bold">
+              Người thanh toán (Payer)
+            </th>
+            <th className="w-1/2 border border-black px-2 py-1.5 text-center font-bold">
+              Người hưởng (Beneficiary)
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <CreditCell label="Họ tên / A/C Name:" value={customer.fullName} />
+            <CreditCell label="Họ tên / A/C Name:" value={company.bankAccountName.trim()} />
+          </tr>
+          <tr>
+            <CreditCell label="Số TK / A/C No:" value={customer.payerAccount} />
+            <CreditCell label="Số TK / A/C No:" value={company.bankAccountNumber} />
+          </tr>
+          <tr>
+            <CreditCell label="Địa chỉ / Address:" value={customer.address} />
+            <CreditCell label="Địa chỉ / Address:" value={CREDIT_BENEFICIARY_ADDRESS} />
+          </tr>
+          <tr>
+            <CreditCell label="MST / Số CMT / ID No:" value={customer.customerId} />
+            <CreditCell label="MST / Số CMT / ID No:" value={CREDIT_TAX_CODE} />
+          </tr>
+          <tr>
+            <CreditCell label="Từ ngân hàng / From Bank:" value={customer.payerBank} />
+            <CreditCell label="Tại ngân hàng / With Bank:" value={CREDIT_BENEFICIARY_BANK} />
+          </tr>
+          <tr>
+            <CreditCell label="Số tiền đã chuyển / Amount:" value={amountText} />
+            <CreditCell label="Số tiền đã nhận / Amount:" value={amountText} />
+          </tr>
+          <tr>
+            <CreditCell label="Loại tiền / Currency:" value="VND" />
+            <CreditCell label="Loại tiền / Currency:" value="VND" />
+          </tr>
+          <tr>
+            <CreditCell label="Bằng chữ / In Words:" value={words} />
+            <CreditCell label="Bằng chữ / In Words:" value={words} />
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="mt-3 text-[13px] font-bold leading-snug">
+        <div className="flex">
+          <span className="w-[220px] shrink-0">Nội dung / Details</span>
+          <span className="break-words">: {customer.transferContent}</span>
+        </div>
+        <div className="mt-1 flex">
+          <span className="w-[220px] shrink-0">Ngày nhận tiền / Value Date</span>
+          <span>: {valueDate}</span>
+        </div>
+      </div>
+
+      <div className="mt-4 flex justify-end">
+        <div className="w-[46%] text-center text-[13px] leading-snug">
+          <p className="font-bold">Xác nhận của Công ty / Company&apos;s Confirmation :</p>
+          <p className="italic">(Ký, ghi rõ họ tên và đóng dấu)</p>
+          <div className="h-24" />
+          <p className="font-bold">CÔNG TY CỔ PHẦN CẦM ĐỒ Y99</p>
+        </div>
+      </div>
+
+      <div className="mt-8 text-[12px] leading-snug">
+        <p>
+          <span className="font-bold">Ghi chú: </span>
+          Văn bản này được xuất từ hệ thống của Công ty Cổ phần Cầm đồ Y99, nhằm mục đích xác nhận đã
+          nhận được khoản thanh toán từ khách hàng để đối chiếu công nợ giữa hai bên.
+        </p>
+        <p className="italic">
+          Note: This document is issued by Y99 Pawnshop Joint Stock Company to confirm the receipt of
+          payment from the customer for debt reconciliation purposes.
+        </p>
+      </div>
+    </div>
+  );
+};
 
 const BlankLine: React.FC<{ width: string }> = ({ width }) => (
   <span
@@ -222,7 +366,7 @@ const CashSlipSheet: React.FC<CashSlipPanelProps> = ({ customer, company, blank 
 export const SlipPreview: React.FC<SlipPreviewProps> = ({ customer, company, id }) => {
   const qrRef = useRef<HTMLCanvasElement>(null);
 
-  const qrString = customer.type === 'CASH' || customer.type === 'RO' ? '' : generateVietQRString({
+  const qrString = customer.type === 'CASH' || customer.type === 'RO' || customer.type === 'CREDIT' ? '' : generateVietQRString({
     accountNo: company.bankAccountNumber,
     amount: customer.amount > 0 ? customer.amount : undefined,
     content: customer.transferContent || undefined,
@@ -230,7 +374,7 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({ customer, company, id 
   });
 
   useEffect(() => {
-    if (customer.type === 'CASH' || customer.type === 'RO' || !qrString || !qrRef.current) return;
+    if (customer.type === 'CASH' || customer.type === 'RO' || customer.type === 'CREDIT' || !qrString || !qrRef.current) return;
 
     const renderQR = (value: string) => {
       if (!qrRef.current || !(window as any).QRious) return;
@@ -279,6 +423,15 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({ customer, company, id 
   const isSettlement = customer.type === 'SETTLEMENT';
   const isCash = customer.type === 'CASH';
   const isRo = customer.type === 'RO';
+  const isCredit = customer.type === 'CREDIT';
+
+  if (isCredit) {
+    return (
+      <div id={id} className="mx-auto print:shadow-none" style={{ width: '210mm' }}>
+        <CreditAdvicePanel customer={customer} company={company} />
+      </div>
+    );
+  }
 
   if (isRo) {
     return (
