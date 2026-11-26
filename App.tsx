@@ -407,6 +407,7 @@ const App: React.FC = () => {
                         id="print-area"
                         customer={customerData} 
                         company={DEFAULT_COMPANY_INFO}
+                        onCustomerChange={setCustomerData}
                      />
                      </div>
                  </div>

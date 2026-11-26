@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { CustomerData, CompanyInfo } from '../types';
 import logoImage from '../logo.png';
 import { generateVietQRString } from '../utils/vietqr';
@@ -8,6 +8,7 @@ interface SlipPreviewProps {
   customer: CustomerData;
   company: CompanyInfo;
   id?: string;
+  onCustomerChange?: (update: CustomerData | ((current: CustomerData) => CustomerData)) => void;
 }
 
 const formatDate = (dateString: string) => {
@@ -48,21 +49,114 @@ const formatSlashDate = (dateString: string) => {
   return `${day}/${month}/${date.getFullYear()}`;
 };
 
-const CreditCell: React.FC<{ label: string; value?: string }> = ({ label, value }) => (
-  <td className="border border-black px-2 py-[7px] align-top font-bold leading-snug">
+const parseSlashDate = (text: string) => {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  if (!match) return '';
+  const day = match[1].padStart(2, '0');
+  const month = match[2].padStart(2, '0');
+  const year = match[3];
+  const date = new Date(`${year}-${month}-${day}T00:00:00`);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== Number(year) ||
+    date.getMonth() + 1 !== Number(month) ||
+    date.getDate() !== Number(day)
+  ) {
+    return '';
+  }
+  return `${year}-${month}-${day}`;
+};
+
+const EditableSpan: React.FC<{
+  value: string;
+  kind?: 'text' | 'amount' | 'date';
+  onCommit: (value: string) => void;
+}> = ({ value, kind = 'text', onCommit }) => {
+  const bind = useCallback((el: HTMLSpanElement | null) => {
+    if (!el || document.activeElement === el) return;
+    if (el.textContent !== value) el.textContent = value;
+  }, [value]);
+
+  return (
+    <span
+      ref={bind}
+      contentEditable
+      suppressContentEditableWarning
+      spellCheck={false}
+      role="textbox"
+      className="inline-block max-w-full min-w-[4rem] cursor-text whitespace-pre-wrap break-words align-baseline outline-none"
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+      }}
+      onBlur={(event) => {
+        const raw = (event.currentTarget.textContent ?? '').replace(/\u200b/g, '').trim();
+        if (kind === 'amount') {
+          const digits = raw.replace(/[^\d]/g, '');
+          const formatted = digits ? formatNumber(Number(digits)) : '';
+          event.currentTarget.textContent = formatted;
+          if (formatted !== value) onCommit(digits);
+          return;
+        }
+        if (kind === 'date') {
+          const iso = parseSlashDate(raw);
+          if (!iso) {
+            event.currentTarget.textContent = value;
+            return;
+          }
+          const formatted = formatSlashDate(iso);
+          event.currentTarget.textContent = formatted;
+          if (formatted !== value) onCommit(iso);
+          return;
+        }
+        event.currentTarget.textContent = raw;
+        if (raw !== value) onCommit(raw);
+      }}
+    />
+  );
+};
+
+const CreditCell: React.FC<{
+  label: string;
+  value?: string;
+  editable?: 'text' | 'amount';
+  onCommit?: (value: string) => void;
+}> = ({ label, value = '', editable, onCommit }) => (
+  <td className="border border-black px-2 py-2 align-middle font-bold leading-snug">
     {label}
-    {value ? ` ${value}` : ''}
+    {editable && onCommit ? (
+      <>
+        {' '}
+        <EditableSpan value={value} kind={editable} onCommit={onCommit} />
+      </>
+    ) : (
+      value ? ` ${value}` : ''
+    )}
   </td>
 );
 
-const CreditAdvicePanel: React.FC<{ customer: CustomerData; company: CompanyInfo }> = ({
+const CreditAdvicePanel: React.FC<{
+  customer: CustomerData;
+  company: CompanyInfo;
+  onCustomerChange?: (update: CustomerData | ((current: CustomerData) => CustomerData)) => void;
+}> = ({
   customer,
   company,
+  onCustomerChange,
 }) => {
   const amountText = customer.amount > 0 ? formatNumber(customer.amount) : '';
   const words = customer.amount > 0 ? amountToVietnameseWords(customer.amount) : '';
   const valueDate = formatSlashDate(customer.deadline);
   const docNo = customer.receiptNumber?.trim() || '.........................';
+  const commit = (patch: Partial<CustomerData>) => {
+    onCustomerChange?.((current) => ({ ...current, ...patch }));
+  };
+  const payerText = onCustomerChange
+    ? (field: 'fullName' | 'payerAccount' | 'address' | 'customerId' | 'payerBank') =>
+        (next: string) => commit({ [field]: next })
+    : undefined;
 
   return (
     <div
@@ -90,45 +184,99 @@ const CreditAdvicePanel: React.FC<{ customer: CustomerData; company: CompanyInfo
         <div className="shrink-0 text-right" style={{ color: CREDIT_BLUE }}>
           <p className="text-[15px] font-bold leading-tight">CHỨNG TỪ GIAO DỊCH</p>
           <p className="text-[15px] font-bold leading-tight">GIẤY BÁO CÓ - CREDIT ADVICE</p>
-          <p className="mt-0.5 text-[13px] italic leading-snug">Ngày / Date : {valueDate}</p>
-          <p className="text-[13px] italic leading-snug">Số chứng từ / Doc No : {docNo}</p>
+          <p className="mt-0.5 text-[13px] italic leading-snug">
+            Ngày / Date :{' '}
+            {onCustomerChange ? (
+              <EditableSpan value={valueDate} kind="date" onCommit={(deadline) => commit({ deadline })} />
+            ) : (
+              valueDate
+            )}
+          </p>
+          <p className="text-[13px] italic leading-snug">
+            Số chứng từ / Doc No :{' '}
+            {onCustomerChange ? (
+              <EditableSpan
+                value={docNo}
+                onCommit={(next) => commit({ receiptNumber: /^[.\s]*$/.test(next) ? '' : next })}
+              />
+            ) : (
+              docNo
+            )}
+          </p>
         </div>
       </div>
 
-      <table className="mt-5 w-full text-[13px] text-black" style={{ borderCollapse: 'collapse' }}>
+      <table
+        className="mt-5 w-full text-[13px] text-black [&_thead_tr]:h-[12mm] [&_tbody_tr]:h-[19mm]"
+        style={{ borderCollapse: 'collapse' }}
+      >
         <thead>
           <tr className="bg-[#F1F2F1]">
-            <th className="w-1/2 border border-black px-2 py-1.5 text-center font-bold">
+            <th className="w-1/2 border border-black px-2 py-2 text-center align-middle font-bold">
               Người thanh toán (Payer)
             </th>
-            <th className="w-1/2 border border-black px-2 py-1.5 text-center font-bold">
+            <th className="w-1/2 border border-black px-2 py-2 text-center align-middle font-bold">
               Người hưởng (Beneficiary)
             </th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <CreditCell label="Họ tên / A/C Name:" value={customer.fullName} />
+            <CreditCell
+              label="Họ tên / A/C Name:"
+              value={customer.fullName}
+              editable={payerText ? 'text' : undefined}
+              onCommit={payerText?.('fullName')}
+            />
             <CreditCell label="Họ tên / A/C Name:" value={company.bankAccountName.trim()} />
           </tr>
           <tr>
-            <CreditCell label="Số TK / A/C No:" value={customer.payerAccount} />
+            <CreditCell
+              label="Số TK / A/C No:"
+              value={customer.payerAccount}
+              editable={payerText ? 'text' : undefined}
+              onCommit={payerText?.('payerAccount')}
+            />
             <CreditCell label="Số TK / A/C No:" value={company.bankAccountNumber} />
           </tr>
           <tr>
-            <CreditCell label="Địa chỉ / Address:" value={customer.address} />
+            <CreditCell
+              label="Địa chỉ / Address:"
+              value={customer.address}
+              editable={payerText ? 'text' : undefined}
+              onCommit={payerText?.('address')}
+            />
             <CreditCell label="Địa chỉ / Address:" value={CREDIT_BENEFICIARY_ADDRESS} />
           </tr>
           <tr>
-            <CreditCell label="MST / Số CMT / ID No:" value={customer.customerId} />
+            <CreditCell
+              label="MST / Số CMT / ID No:"
+              value={customer.customerId}
+              editable={payerText ? 'text' : undefined}
+              onCommit={payerText?.('customerId')}
+            />
             <CreditCell label="MST / Số CMT / ID No:" value={CREDIT_TAX_CODE} />
           </tr>
           <tr>
-            <CreditCell label="Từ ngân hàng / From Bank:" value={customer.payerBank} />
+            <CreditCell
+              label="Từ ngân hàng / From Bank:"
+              value={customer.payerBank}
+              editable={payerText ? 'text' : undefined}
+              onCommit={payerText?.('payerBank')}
+            />
             <CreditCell label="Tại ngân hàng / With Bank:" value={CREDIT_BENEFICIARY_BANK} />
           </tr>
           <tr>
-            <CreditCell label="Số tiền đã chuyển / Amount:" value={amountText} />
+            <CreditCell
+              label="Số tiền đã chuyển / Amount:"
+              value={amountText}
+              editable={payerText ? 'amount' : undefined}
+              onCommit={
+                payerText
+                  ? (digits) => commit({ amount: digits ? Number(digits) : 0 })
+                  : undefined
+              }
+            />
             <CreditCell label="Số tiền đã nhận / Amount:" value={amountText} />
           </tr>
           <tr>
@@ -145,24 +293,32 @@ const CreditAdvicePanel: React.FC<{ customer: CustomerData; company: CompanyInfo
       <div className="mt-3 text-[13px] font-bold leading-snug">
         <div className="flex">
           <span className="w-[220px] shrink-0">Nội dung / Details</span>
-          <span className="break-words">: {customer.transferContent}</span>
+          <span className="min-w-0 flex-1 break-words">
+            :{' '}
+            {onCustomerChange ? (
+              <EditableSpan
+                value={customer.transferContent}
+                onCommit={(transferContent) => commit({ transferContent })}
+              />
+            ) : (
+              customer.transferContent
+            )}
+          </span>
         </div>
         <div className="mt-1 flex">
           <span className="w-[220px] shrink-0">Ngày nhận tiền / Value Date</span>
-          <span>: {valueDate}</span>
+          <span>
+            :{' '}
+            {onCustomerChange ? (
+              <EditableSpan value={valueDate} kind="date" onCommit={(deadline) => commit({ deadline })} />
+            ) : (
+              valueDate
+            )}
+          </span>
         </div>
       </div>
 
-      <div className="mt-4 flex justify-end">
-        <div className="w-[46%] text-center text-[13px] leading-snug">
-          <p className="font-bold">Xác nhận của Công ty / Company&apos;s Confirmation :</p>
-          <p className="italic">(Ký, ghi rõ họ tên và đóng dấu)</p>
-          <div className="h-24" />
-          <p className="font-bold">CÔNG TY CỔ PHẦN CẦM ĐỒ Y99</p>
-        </div>
-      </div>
-
-      <div className="mt-8 text-[12px] leading-snug">
+      <div className="mt-6 text-[12px] leading-snug">
         <p>
           <span className="font-bold">Ghi chú: </span>
           Văn bản này được xuất từ hệ thống của Công ty Cổ phần Cầm đồ Y99, nhằm mục đích xác nhận đã
@@ -363,7 +519,7 @@ const CashSlipSheet: React.FC<CashSlipPanelProps> = ({ customer, company, blank 
   </div>
 );
 
-export const SlipPreview: React.FC<SlipPreviewProps> = ({ customer, company, id }) => {
+export const SlipPreview: React.FC<SlipPreviewProps> = ({ customer, company, id, onCustomerChange }) => {
   const qrRef = useRef<HTMLCanvasElement>(null);
 
   const qrString = customer.type === 'CASH' || customer.type === 'RO' || customer.type === 'CREDIT' ? '' : generateVietQRString({
@@ -428,7 +584,7 @@ export const SlipPreview: React.FC<SlipPreviewProps> = ({ customer, company, id 
   if (isCredit) {
     return (
       <div id={id} className="mx-auto print:shadow-none" style={{ width: '210mm' }}>
-        <CreditAdvicePanel customer={customer} company={company} />
+        <CreditAdvicePanel customer={customer} company={company} onCustomerChange={onCustomerChange} />
       </div>
     );
   }

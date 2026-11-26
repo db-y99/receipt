@@ -191,6 +191,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
 
   // Auto-generate transfer content when relevant fields change
   useEffect(() => {
+    if (data.type === 'CREDIT') return;
     // Only auto-generate if user hasn't manually edited
     if (!isTransferContentManuallyEdited.current) {
       const generatedContent = generateTransferContent();
@@ -198,7 +199,7 @@ export const InputForm: React.FC<InputFormProps> = ({ data, onChange }) => {
         onChange({ ...data, transferContent: generatedContent });
       }
     }
-  }, [data.fullName, data.contractId, data.principal, data.interest, data.managementFee, data.overdueFee, data.settlementFee]);
+  }, [data.type, data.fullName, data.contractId, data.principal, data.interest, data.managementFee, data.overdueFee, data.settlementFee]);
 
   const isCash = data.type === 'CASH';
   const isRo = data.type === 'RO';
