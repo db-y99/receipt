@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { receiptAccess } from '../lib/auth.js';
+import { cmsFetch } from '../lib/cms-api.js';
 
 const APPLICATION_FIELDS = ['id', 'fullname', 'customer__code', 'code', 'phone', 'address'] as const;
 const APPLICATION_SEARCH_LIMIT = 15;
@@ -75,7 +76,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const targetUrl = buildApplicationSearchUrl(apiBaseUrl, query, userId);
-    const response = await fetch(targetUrl);
+    const response = await cmsFetch(targetUrl);
 
     if (!response.ok) {
       return res.status(response.status).json({ error: `Tìm kiếm thất bại (${response.status})` });

@@ -255,6 +255,16 @@ function buildLoanLookupUrl(
   };
 }
 
+function cmsFetch(input: string) {
+  const origin = process.env.CMS_API_ORIGIN?.trim() || 'https://y99.vn';
+  return fetch(input, {
+    headers: {
+      Origin: origin,
+      Referer: `${origin}/`,
+    },
+  });
+}
+
 async function fetchLoanByCode(
   apiBaseUrl: string,
   code: string,
@@ -262,7 +272,7 @@ async function fetchLoanByCode(
 ): Promise<SlipLoanRecord | null> {
   const { primary, secondary } = buildLoanLookupUrl(apiBaseUrl, code, login);
   for (const url of [primary, secondary]) {
-    const response = await fetch(url);
+    const response = await cmsFetch(url);
     if (!response.ok) continue;
     const payload = await response.json();
     const rows = normalizeLoanResults(payload);

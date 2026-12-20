@@ -1,6 +1,7 @@
 import type { Connect, Plugin } from 'vite';
 import { buildApplicationSearchUrl } from '../server/applicationSearchParams';
 import { readUserIdFromHeader, receiptAccess } from '../api/lib/auth.js';
+import { cmsFetch } from '../api/lib/cms-api.js';
 
 function createSearchHandler(apiBaseUrl: string): Connect.NextHandleFunction {
   return async (req, res, next) => {
@@ -50,7 +51,7 @@ function createSearchHandler(apiBaseUrl: string): Connect.NextHandleFunction {
       }
 
       const targetUrl = buildApplicationSearchUrl(apiBaseUrl, query, userId);
-      const response = await fetch(targetUrl);
+      const response = await cmsFetch(targetUrl);
 
       if (!response.ok) {
         res.statusCode = response.status;

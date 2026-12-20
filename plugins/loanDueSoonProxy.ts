@@ -1,5 +1,6 @@
 import type { Connect, Plugin } from 'vite';
 import { readUserIdFromHeader, receiptAccess } from '../api/lib/auth.js';
+import { cmsFetch } from '../api/lib/cms-api.js';
 import { buildLoanDueSoonUrl } from '../server/loanDueSoonParams';
 
 function createDueSoonHandler(apiBaseUrl: string): Connect.NextHandleFunction {
@@ -41,7 +42,7 @@ function createDueSoonHandler(apiBaseUrl: string): Connect.NextHandleFunction {
 
     try {
       const targetUrl = buildLoanDueSoonUrl(apiBaseUrl, userId);
-      const response = await fetch(targetUrl);
+      const response = await cmsFetch(targetUrl);
 
       if (!response.ok) {
         res.statusCode = response.status;

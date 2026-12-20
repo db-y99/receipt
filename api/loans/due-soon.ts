@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { receiptAccess } from '../lib/auth.js';
+import { cmsFetch } from '../lib/cms-api.js';
 
 /**
  * Vercel compiles this file to .js and then loads ../lib/auth.js.
@@ -200,7 +201,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const targetUrl = buildLoanDueSoonUrl(apiBaseUrl, userId);
-    const response = await fetch(targetUrl);
+    const response = await cmsFetch(targetUrl);
 
     if (!response.ok) {
       return res.status(response.status).json({

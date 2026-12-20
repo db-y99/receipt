@@ -11,13 +11,13 @@
       "maxDuration": 60
     },
     "api/auth/*.ts": {
-      "includeFiles": "api/lib/auth.js"
+      "includeFiles": "{api/lib/auth.js,api/lib/cms-api.js}"
     },
     "api/applications/search.ts": {
-      "includeFiles": "api/lib/auth.js"
+      "includeFiles": "{api/lib/auth.js,api/lib/cms-api.js}"
     },
     "api/loans/due-soon.ts": {
-      "includeFiles": "api/lib/auth.js"
+      "includeFiles": "{api/lib/auth.js,api/lib/cms-api.js}"
     }
   }
 }

@@ -1,3 +1,4 @@
+import { cmsFetch } from '../api/lib/cms-api.js';
 import type { SlipCustomerData, SlipLoanRecord } from './slipCompany';
 
 export function toNumber(value: unknown): number {
@@ -141,7 +142,7 @@ export async function fetchLoanByCode(
 ): Promise<SlipLoanRecord | null> {
   const { primary, secondary } = buildLoanLookupUrl(apiBaseUrl, code, login);
   for (const url of [primary, secondary]) {
-    const response = await fetch(url);
+    const response = await cmsFetch(url);
     if (!response.ok) continue;
     const payload = await response.json();
     const rows = normalizeLoanResults(payload);

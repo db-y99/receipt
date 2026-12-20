@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { cmsFetch } from "./cms-api.js";
 
 const COOKIE_NAME = "user_id";
 const MAX_AGE = 30 * 24 * 60 * 60;
@@ -116,7 +117,7 @@ async function loginWithPassword(apiBase, email, password) {
   const filter = JSON.stringify({ username: email, password });
   const url = `${apiBase.replace(/\/$/, "")}/login/?values=${LOGIN_VALUES}&filter=${encodeURIComponent(filter)}`;
 
-  const response = await fetch(url);
+  const response = await cmsFetch(url);
   const text = await response.text();
 
   if (!text) {
@@ -141,7 +142,7 @@ async function lookupUserByUsername(apiBase, email) {
   const filter = JSON.stringify({ username: email });
   const url = `${apiBase.replace(/\/$/, "")}/data/User/?values=${USER_VALUES}&filter=${encodeURIComponent(filter)}`;
 
-  const response = await fetch(url);
+  const response = await cmsFetch(url);
   const text = await response.text();
   if (!response.ok || !text) return null;
 
@@ -161,7 +162,7 @@ async function lookupUserById(apiBase, userId) {
   const url = `${apiBase.replace(/\/$/, "")}/data/User/?values=${SESSION_VALUES}&filter=${encodeURIComponent(filter)}`;
 
   try {
-    const response = await fetch(url);
+    const response = await cmsFetch(url);
     const text = await response.text();
     if (!response.ok || !text) return "error";
     const user = extractUser(JSON.parse(text));
